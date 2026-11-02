@@ -358,3 +358,24 @@ Waveform difference is crude (a small timing shift scores high), so it orders th
 **Blind labels from Qwen's descriptions (#6), and a negative result.** A text model (`qwen-plus`, `ace/label_pushes.py`) read the four per-song descriptions for each unit and direction, without knowing neuron from random, and judged whether the change was the same across songs, with a short label. 270 judgements (103 neurons + 32 random directions, x +-0.3). Same-or-mostly-same: neurons 128 of 206 (62%), random directions 41 of 64 (64%). So "a consistent change" does not separate neurons from random pushes at dose 0.3. The random pushes' labels are almost all one generic effect: "main melodic instrument disappears / is replaced" (e.g. R4, R8, R11 4/4 "high melody line disappears"). That is N5455's +0.3 label too ("lead melody removed"), so N5455's piano/melody removal may be what any push of this size at L12 does to the most fragile part of the mix, not a property of N5455. Where neurons do differ: 18 of their consistent changes are judged destructive vs 0 for random directions (the noise makers Noo heard), and a few neurons have consistent labels unlike the random baseline (N2747 -0.3 "entire music replaced with loud orchestral fanfare", N3985 +0.3 "new high-pitched melodic instrument added", N4427 -0.3 "additional layers increase density"). Next: score labels against the random baseline's typical labels rather than by consistency alone, and check by ear whether random pushes really remove the melody as often as Qwen says.
 
 **Gentle pilot at push +-0.15 (#6): the gap opens.** Same 256 neurons + 256 random directions and the same four saved songs, push halved (`renderer_sweep.py::pilot_gentle`, `runs/renderer_sweep_L12_d015/`, R2 `renderer/L12_d015/`). Described standouts + random 0-31 with Qwen (1,104 calls) and judged blind (276). Consistent change across songs: neurons 52 of 212 (25%), random directions 5 of 64 (8%); random directions are mostly judged "no change" (40 of 64). Consistent, not the generic melody loss, not destructive: 22 neuron-directions, 0 random. Those 22 are musical and specific: reverb up or down (N322, N2469, N3573, N4593 "cavernous and distant", N4668, N5717), vinyl crackle and static (N1225, N5317), a soft synth pad added (N475), sustained strings added (N2300), a new instrument or layer added (N500, N2597 4/4, N2899 both ways, N4009 high layer). Compared with 0.3 (neurons 62% vs random 64% consistent), 0.15 is the push size where neurons separate from random pushes. Caveats: several verdicts are 2-3 of 4 songs; not yet heard by Noo.
+
+## 2026-11-02 — Dreams: feature visualization for renderer neurons (#8)
+
+**Why.** Goodfire's essay pairs each image neuron with a picture made from scratch to switch it on as hard as possible (feature visualization, Olah et al. 2017). Pushing a neuron tells us what it *does* to a song; a dream tells us what it *responds to*. Background in `docs/crash_course_101.md`.
+
+**Method** (`ace/feature_dreams.py`, 3.3 min on one L40S). Saved `lofi_piano` plan held fixed (caption and audio codes captured from the decoder's inputs). Optimise the clean song in the renderer's compressed form, 250 frames x 64, stored as `mu + sd * u` with each channel's mean and spread from the untouched render. 500 Adam steps (lr 0.05); each step shifts the song by up to 10 frames and rescales it by 0.85–1.15, noises it to a fixed t with ACE's `xt = t*noise + (1-t)*x0`, and reads layer 12 (input to `mlp.down_proj`, averaged over time). Penalties: leaving 2.5 spreads, and frame-to-frame jumps above 1.5x the real song's. Each neuron is read in units of its own spread on the real song, so the pair 5455+2732 is not just 2732 (in a 20-step test without this, it was). Grid: control (no target), N5455+, N5455−, N2732+, pair 5455+2732, random N1857+, N3035+; t = 0.9 (early) and 0.5 (mid); start from noise or from the song.
+
+**Numbers** (reading on the finished dream, 8 noise draws, no jitter; real song is 0.2–1.5):
+
+| | N5455+ | N5455− | N2732+ | pair | N1857+ | N3035+ |
+|---|---|---|---|---|---|---|
+| early, from noise | 2.8 | 21.1 | 6.2 | 6.6 | 3.4 | 5.3 |
+| early, from song | 3.0 | 21.3 | 6.1 | 6.6 | 3.5 | 5.3 |
+| mid, from noise | 30.3 | 21.8 | 121.5 | 73.4 | 25.6 | 66.8 |
+| mid, from song | 28.3 | 24.7 | 124.3 | 71.2 | 26.8 | 95.0 |
+
+- **Early, N5455's negative side is far easier to drive than its positive side** (21 vs 3), and also further than any other unit. Early is where pushing N5455 removed the piano.
+- **Mid readings are large for every unit, random neurons included**, and those dreams bend the rules most (jumpiness 1.5–3.3x the song's, against 0.5–1.5 early). So at mid, height alone does not single anything out.
+- Starting from noise or from the song ends at almost the same reading.
+
+Listening page: `ace/notebooks/feature_dreams.py`. Not yet listened to.
